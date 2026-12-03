@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brotherhood WMS — Warehouse Management</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <div class="brand">BROTHERHOOD <span>WMS</span></div>
+    <div class="sub">Warehouse Management &bull; All Clients &bull; Ops</div>
+  </div>
+  <div class="top-actions">
+    <button id="btnCustomerView" class="btn ghost">Private Customer View</button>
+    <button id="btnExport" class="btn light hidden">Excel ↓</button>
+    <button id="btnLogout" class="btn ghost hidden">Log out</button>
+  </div>
+</header>
+
+<main>
+  <!-- Login -->
+  <section id="loginView" class="card narrow hidden">
+    <h2>Ops Login</h2>
+    <p class="muted">Team login required to view and change inventory.</p>
+    <label>Username <input id="loginUser" autocomplete="username" value="admin"></label>
+    <label>Password <input id="loginPass" type="password" autocomplete="current-password"></label>
+    <div id="loginError" class="error hidden"></div>
+    <button id="btnLogin" class="btn primary block">Log in</button>
+  </section>
+
+  <!-- Ops dashboard -->
+  <section id="opsView" class="hidden">
+    <div class="stats">
+      <div class="stat"><div class="label">On Hand</div><div class="big" id="statOnHand">—</div><div class="muted" id="statTotal"></div></div>
+      <div class="stat warn"><div class="label">Ready for Pickup</div><div class="big" id="statReady">—</div><div class="muted">Waiting on drivers / customers</div></div>
+      <div class="stat"><div class="label">Empties Still Out</div><div class="big" id="statStillOut">—</div><div class="muted" id="statReturned"></div></div>
+      <div class="stat danger"><div class="label">Aging 7+ Days</div><div class="big" id="statAging">—</div><div class="muted">0 picked up all-time</div></div>
+    </div>
+
+    <div class="row between">
+      <h3>Clients</h3>
+      <button id="btnAddClient" class="btn small">+ Add Client</button>
+    </div>
+    <div id="clientPills" class="pills"></div>
+
+    <div class="tabs">
+      <button id="tabInventory" class="tab active">Inventory (<span id="invCount">0</span>)</button>
+      <button id="tabClients" class="tab">Clients (<span id="clientCount">0</span>)</button>
+    </div>
+
+    <div id="inventoryPane">
+      <input id="search" class="search" placeholder="Search container #, location, description, client…">
+      <div id="statusPills" class="pills"></div>
+      <div class="row">
+        <button id="btnAddUnit" class="btn primary grow">+ Add Unit</button>
+        <button id="btnBulk" class="btn grow">Bulk Add (Paste List)</button>
+      </div>
+      <div id="unitList"></div>
+    </div>
+
+    <div id="clientsPane" class="hidden">
+      <div id="clientList"></div>
+      <div class="card">
+        <h3>Change Ops Password</h3>
+        <label>Current password <input id="pwCurrent" type="password"></label>
+        <label>New password (8+ characters) <input id="pwNew" type="password"></label>
+        <button id="btnChangePw" class="btn primary">Change password</button>
+        <div id="pwMsg" class="muted"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Private customer view -->
+  <section id="customerView" class="card narrow hidden">
+    <h2>Private Customer View</h2>
+    <p class="muted">Choose your company and enter your private code. Your code opens only your units.</p>
+    <label>Company <select id="custClient"></select></label>
+    <label>Your code <input id="custCode" placeholder="BH-XXXX-XXXX" autocomplete="off"></label>
+    <div id="custError" class="error hidden"></div>
+    <button id="btnCustLogin" class="btn primary block">Unlock my inventory</button>
+    <button id="btnBackOps" class="btn ghost block">← Back to Ops</button>
+  </section>
+
+  <section id="customerPortal" class="hidden">
+    <div class="row between">
+      <h2 id="custTitle"></h2>
+      <button id="btnCustLogout" class="btn ghost">Lock</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="label">Total</div><div class="big" id="cTotal">—</div></div>
+      <div class="stat"><div class="label">On Hand</div><div class="big" id="cOnHand">—</div></div>
+      <div class="stat warn"><div class="label">Ready</div><div class="big" id="cReady">—</div></div>
+      <div class="stat"><div class="label">Still Out</div><div class="big" id="cStillOut">—</div></div>
+    </div>
+    <div id="custList"></div>
+  </section>
+</main>
+
+<!-- Unit modal -->
+<div id="unitModal" class="modal hidden">
+  <div class="modal-card">
+    <h3 id="unitModalTitle">Add Unit</h3>
+    <label>Client <select id="fClient"></select></label>
+    <label>Container No. <input id="fContainer" placeholder="CAIU1234567"></label>
+    <label>Status <select id="fStatus">
+      <option>Received</option><option selected>In Warehouse</option>
+      <option>Ready for Pickup</option><option>On Hold</option><option>Picked Up</option>
+    </select></label>
+    <label>Location <input id="fLocation"></label>
+    <label>Description <input id="fDescription"></label>
+    <label>Date Picked Up From Port <input id="fPort" type="date"></label>
+    <label>Date Received <input id="fReceived" type="date"></label>
+    <label>Date Ready for Pickup <input id="fReady" type="date"></label>
+    <label>Date Picked Up From Warehouse <input id="fPicked" type="date"></label>
+    <label>Date Empty Returned To Port <input id="fEmpty" type="date"></label>
+    <label>Internal notes (ops only — hidden from customers) <textarea id="fNotes" rows="2"></textarea></label>
+    <div id="unitError" class="error hidden"></div>
+    <div class="row">
+      <button id="btnSaveUnit" class="btn primary grow">Save</button>
+      <button id="btnCancelUnit" class="btn grow">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk modal -->
+<div id="bulkModal" class="modal hidden">
+  <div class="modal-card">
+    <h3>Bulk Add — Paste List</h3>
+    <label>Client <select id="bClient"></select></label>
+    <label>Container numbers (one per line, or comma-separated)
+      <textarea id="bText" rows="8" placeholder="CAIU1234567&#10;MSCU7654321"></textarea></label>
+    <div id="bulkMsg" class="muted"></div>
+    <div class="row">
+      <button id="btnSaveBulk" class="btn primary grow">Add units</button>
+      <button id="btnCancelBulk" class="btn grow">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

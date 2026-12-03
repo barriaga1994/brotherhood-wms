@@ -23,7 +23,7 @@ const db = new DatabaseSync(DB_PATH);
 // Create tables if the DB is fresh (seed.js does the same + seeds data).
 require('./seed.js').init();
 
-const app = express();
+const app = express();app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false }));
 app.use(session({

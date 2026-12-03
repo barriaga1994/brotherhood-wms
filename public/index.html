@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brotherhood WMS — Warehouse Management</title>
+<title>BDX — Brotherhood Distribution Xpress | Warehouse Management</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="topbar">
   <div>
-    <div class="brand">BROTHERHOOD <span>WMS</span></div>
-    <div class="sub">Warehouse Management &bull; All Clients &bull; Ops</div>
+    <div class="brand">BDX</div>
+    <div class="sub">Brotherhood Distribution Xpress &bull; Warehouse Management &bull; Ops</div>
   </div>
   <div class="top-actions">
     <button id="btnCustomerView" class="btn ghost">Private Customer View</button>
@@ -32,6 +32,7 @@
 
   <!-- Ops dashboard -->
   <section id="opsView" class="hidden">
+    <p id="whoami" class="muted"></p>
     <div class="stats">
       <div class="stat"><div class="label">On Hand</div><div class="big" id="statOnHand">—</div><div class="muted" id="statTotal"></div></div>
       <div class="stat warn"><div class="label">Ready for Pickup</div><div class="big" id="statReady">—</div><div class="muted">Waiting on drivers / customers</div></div>
@@ -48,15 +49,18 @@
     <div class="tabs">
       <button id="tabInventory" class="tab active">Inventory (<span id="invCount">0</span>)</button>
       <button id="tabClients" class="tab">Clients (<span id="clientCount">0</span>)</button>
+      <button id="tabTeam" class="tab hidden">Team</button>
     </div>
 
     <div id="inventoryPane">
-      <input id="search" class="search" placeholder="Search container #, location, description, client…">
+      <input id="search" class="search" placeholder="Search container #, location, description, client, seal…">
       <div id="statusPills" class="pills"></div>
       <div class="row">
         <button id="btnAddUnit" class="btn primary grow">+ Add Unit</button>
         <button id="btnBulk" class="btn grow">Bulk Add (Paste List)</button>
+        <button id="btnArchived" class="btn grow">Archived (<span id="archCount">0</span>)</button>
       </div>
+      <p id="archivedBanner" class="muted hidden">Showing archived units only — they are saved, not deleted. Restore one to bring it back to active inventory.</p>
       <div id="unitList"></div>
     </div>
 
@@ -70,14 +74,26 @@
         <div id="pwMsg" class="muted"></div>
       </div>
     </div>
+
+    <div id="teamPane" class="hidden">
+      <h3>Team Logins</h3>
+      <p class="muted">Only the admin can add or remove team members. New users are team-only — there is only one admin. Team members can view and update inventory, but cannot add/delete clients, regenerate customer codes, delete units, or manage other users.</p>
+      <div id="teamList"></div>
+      <div class="card">
+        <h3>Add Team Member</h3>
+        <label>Username <input id="teamUser" autocomplete="off"></label>
+        <label>Password (8+ characters) <input id="teamPass" type="password" autocomplete="new-password"></label>
+        <button id="btnAddTeamUser" class="btn primary">Add team member</button>
+        <div id="teamMsg" class="muted"></div>
+      </div>
+    </div>
   </section>
 
   <!-- Private customer view -->
   <section id="customerView" class="card narrow hidden">
     <h2>Private Customer View</h2>
-    <p class="muted">Choose your company and enter your private code. Your code opens only your units.</p>
-    <label>Company <select id="custClient"></select></label>
-    <label>Your code <input id="custCode" placeholder="BH-XXXX-XXXX" autocomplete="off"></label>
+    <p class="muted">Enter your private code. Your code opens only your units.</p>
+    <label>Your private code <input id="custCode" placeholder="BH-XXXX-XXXX" autocomplete="off"></label>
     <div id="custError" class="error hidden"></div>
     <button id="btnCustLogin" class="btn primary block">Unlock my inventory</button>
     <button id="btnBackOps" class="btn ghost block">← Back to Ops</button>
@@ -115,6 +131,16 @@
     <label>Date Ready for Pickup <input id="fReady" type="date"></label>
     <label>Date Picked Up From Warehouse <input id="fPicked" type="date"></label>
     <label>Date Empty Returned To Port <input id="fEmpty" type="date"></label>
+    <label>Load Type <select id="fLoadType">
+      <option value="">—</option><option>Floor Loaded</option><option>Palletized</option><option>Crates</option><option>Loose</option><option>Other</option>
+    </select></label>
+    <label><input id="fHazmat" type="checkbox" style="width:auto"> Hazmat</label>
+    <label>Hazmat details — class / UN number (only if Hazmat) <input id="fHazmatDetails" placeholder="e.g. Class 3, UN 1993"></label>
+    <label><input id="fOutOfGauge" type="checkbox" style="width:auto"> Out of Gauge</label>
+    <label>Piece Count <input id="fPieceCount" type="number" min="0" step="1" placeholder="e.g. 24"></label>
+    <label>Weight (lbs) <input id="fWeight" type="number" min="0" step="0.01" placeholder="e.g. 12000"></label>
+    <label>Seal Number <input id="fSeal" placeholder="e.g. ABC123456"></label>
+    <label>Damage / Exceptions — visible to the customer <textarea id="fDamage" rows="2" placeholder="e.g. Dent on right door, 2 cartons crushed"></textarea></label>
     <label>Internal notes (ops only — hidden from customers) <textarea id="fNotes" rows="2"></textarea></label>
     <div id="unitError" class="error hidden"></div>
     <div class="row">

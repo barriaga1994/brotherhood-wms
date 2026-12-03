@@ -1,7 +1,8 @@
-# Brotherhood Transport — Warehouse Management System (standalone)
+# BDX — Brotherhood Distribution Xpress (standalone)
 
-A real, working WMS you can host yourself. Node.js + Express + SQLite
-(single-file database, no external database required).
+A real, working warehouse management system you can host yourself.
+Node.js + Express + SQLite (single-file database, no external
+database required). Repo/service name stays `brotherhood-wms`.
 
 ## What it does
 
@@ -18,14 +19,88 @@ A real, working WMS you can host yourself. Node.js + Express + SQLite
   Aging 7+ Days, per-client counts, search/filter, Mark Ready /
   Mark Picked Up / Mark Empty Returned / Hold, Edit / Delete,
   single add and bulk paste.
-- Private Customer View: each customer has a unique random code
-  (`BH-XXXX-XXXX`). A customer enters their code to see only their
-  own units. A wrong code — or another customer's code — is rejected
-  by the server. Internal notes are hidden from customers.
-  Ops can view, copy, and regenerate each code in Ops → Clients.
+- Private Customer View (code-only): each customer has a unique
+  random code (`BH-XXXX-XXXX`). A customer enters just their code
+  — no company is picked, and no list of customers is shown, so a
+  customer never sees what other customers BDX works with.
+  The code alone identifies their company, and they see only their
+  own units. A wrong code is rejected by the server (401).
+  Internal notes are hidden from customers. There is no public
+  client directory endpoint at all. Ops can view, copy, and
+  regenerate each code in Ops → Clients.
 - Excel export: a real formatted `.xlsx` (not CSV) — full headers,
   wide columns, wrapped header row, frozen top row, filters, dates
   as real Excel dates (`mm/dd/yyyy`), Still Out in bold orange.
+  The export also includes the new detail fields and an Archived
+  column. By default it exports active units only; add
+  `?archived=all` to the export URL to include archived units too,
+  or `?archived=1` for archived units only.
+- Archive (not Delete): an admin can Archive a unit from its card.
+  It leaves the active Inventory list, the On Hand counts, the
+  dashboard stats, and the customer's active list — but the full
+  record stays saved in the database. Use the **Archived** button
+  in Inventory to see archived units, search them, and Restore
+  them (admin only; team users get 403 on archive/restore, same
+  as Delete). Delete still permanently removes a unit, so use
+  Archive for picked-up / finished units you want to keep on file.
+  Archived records are tiny (a few hundred bytes each) — even
+  thousands of them use only a few MB of the 1 GB disk.
+- Unit detail fields (all optional, blank by default — nothing is
+  invented): Load Type (Floor Loaded / Palletized / Crates / Loose /
+  Other), Hazmat (yes/no + class / UN number details, shown only
+  when Hazmat is yes), Out of Gauge (yes/no), Piece Count, Weight
+  (lbs), Seal Number, and Damage / Exceptions. Damage / Exceptions
+  is visible to the customer, so they see it before pickup, not
+  after. Internal notes stay ops-only and hidden from customers.
+  The fields are on each unit card (Ops and Customer View), in the
+  Add/Edit Unit form, and in the Excel export. There is no
+  warehouse bay/row location field — not yet.
+- Customer Notes: in Private Customer View, a customer can leave
+  a special note on one of their own units — pickup instructions,
+  special handling, etc. Each unit card shows their previous notes
+  (newest first) and a small box with a **Leave a note** button;
+  the note saves immediately and shows on the card. Ops (admin and
+  team) see customer notes on the unit card in the Ops view,
+  labelled "Customer note" with the date. Ops cannot reply to or
+  edit customer notes in this build — they are read-only for ops.
+  A customer can only add/read notes on their own client's units
+  (another client's unit returns 404); empty notes and notes over
+  1000 characters are rejected. Internal ops Notes stay hidden
+  from customers, as before.
+
+## Team Logins
+
+There is exactly one admin: the user named `admin` (Bryan). The
+admin is the only one with full control. Team members each get
+their own username and password — they do **not** share the admin
+password — and new users are always created as `team`, never as a
+second admin.
+
+How the admin adds a team member: log in as `admin`, go to
+Ops → **Team**, enter a username and a password (8+ characters),
+click **Add team member**. The admin can also reset a team member's
+password (Reset Password) or remove them (Remove) from the same
+tab. The admin user itself cannot be removed or reset from the
+Team tab; the admin changes their own password in
+Ops → Clients → Change Ops Password.
+
+What team members CAN do: view the dashboard/stats, search and
+filter, add and edit units, bulk add, Mark Ready / Mark Picked Up /
+Mark Empty Returned / Hold, export to Excel, and change their own
+password.
+
+What team members CANNOT do (the server returns 403, not just a
+hidden button): add or delete clients, regenerate customer codes,
+delete units, or list/create/delete/reset team users.
+
+Customer access codes are admin-only: only the admin sees a
+customer's private code, in the UI or in the API. Team users get
+the client list and counts, but `GET /api/clients` omits
+`access_code` entirely for them, and the Clients tab hides the
+code, Copy, and Regenerate buttons for team users.
+
+Login is slow on Render (~13 seconds, bcrypt) — click Log in once
+and wait; clicking again or refreshing starts it over.
 
 ## Quick start (local)
 

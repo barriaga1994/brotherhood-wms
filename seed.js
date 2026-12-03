@@ -42,8 +42,18 @@ function init() {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'team',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
+  // Migration for databases created before roles existed: add the
+  // role column if missing, then assign roles. There is exactly one
+  // admin: the user named 'admin'. Everyone else is 'team'.
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+  if (!userCols.includes('role')) {
+    db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'team'`);
+  }
+  db.prepare(`UPDATE users SET role = 'admin' WHERE username = 'admin'`).run();
+  db.prepare(`UPDATE users SET role = 'team' WHERE role IS NULL OR role NOT IN ('admin', 'team')`).run();
   db.exec(`CREATE TABLE IF NOT EXISTS clients (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT UNIQUE NOT NULL,
@@ -63,13 +73,49 @@ function init() {
     ready_date TEXT,
     picked_up_date TEXT,
     empty_return_date TEXT,
+    archived INTEGER NOT NULL DEFAULT 0,
+    load_type TEXT DEFAULT '',
+    hazmat INTEGER NOT NULL DEFAULT 0,
+    hazmat_details TEXT DEFAULT '',
+    out_of_gauge INTEGER NOT NULL DEFAULT 0,
+    piece_count INTEGER,
+    weight_lbs REAL,
+    seal_number TEXT DEFAULT '',
+    damage_notes TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(client_id, container_no)
   )`);
+  // Migration for databases created before archive / detail fields
+  // existed: add any missing unit columns, defaulting to blank / 0.
+  // No warehouse bay/row location column is added (not yet).
+  const unitCols = db.prepare('PRAGMA table_info(units)').all().map(c => c.name);
+  const addUnitCol = (name, def) => {
+    if (!unitCols.includes(name)) db.exec(`ALTER TABLE units ADD COLUMN ${name} ${def}`);
+  };
+  addUnitCol('archived', "INTEGER NOT NULL DEFAULT 0");
+  addUnitCol('load_type', "TEXT DEFAULT ''");
+  addUnitCol('hazmat', "INTEGER NOT NULL DEFAULT 0");
+  addUnitCol('hazmat_details', "TEXT DEFAULT ''");
+  addUnitCol('out_of_gauge', "INTEGER NOT NULL DEFAULT 0");
+  addUnitCol('piece_count', 'INTEGER');
+  addUnitCol('weight_lbs', 'REAL');
+  addUnitCol('seal_number', "TEXT DEFAULT ''");
+  addUnitCol('damage_notes', "TEXT DEFAULT ''");
   db.exec(`CREATE TABLE IF NOT EXISTS customer_sessions (
     token TEXT PRIMARY KEY,
     client_id INTEGER NOT NULL REFERENCES clients(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  // Customer notes: special notes a customer leaves on one of their
+  // own units (pickup instructions, special handling, etc.) for the
+  // ops team to read. One unit can have many notes, newest first.
+  // Created here so existing databases get the table on next start.
+  db.exec(`CREATE TABLE IF NOT EXISTS customer_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    unit_id INTEGER NOT NULL REFERENCES units(id),
+    client_id INTEGER NOT NULL REFERENCES clients(id),
+    note TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
 
@@ -99,7 +145,7 @@ function init() {
     const generated = !pw;
     if (generated) pw = crypto.randomBytes(9).toString('base64url');
     const hash = bcrypt.hashSync(pw, 12);
-    db.prepare('INSERT INTO users (username, password_hash) VALUES (?, ?)').run('admin', hash);
+    db.prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')").run('admin', hash);
     console.log('Created ops user: admin');
     if (generated) {
       console.log('*** GENERATED OPS PASSWORD (change it after first login): ' + pw + ' ***');
